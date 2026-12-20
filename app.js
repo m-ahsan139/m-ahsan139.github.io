@@ -1,12 +1,55 @@
-// Keep tracking tags out of the visible address bar, including ChatGPT's utm_source.
+// Keep tracking tags out of the visible address bar.
 (() => {
   const url = new URL(window.location.href);
-  const trackingKeys = [...url.searchParams.keys()].filter(key => key.toLowerCase().startsWith('utm_'));
-  if (!trackingKeys.length) return;
-  trackingKeys.forEach(key => url.searchParams.delete(key));
+  const keys = [...url.searchParams.keys()].filter(k => k.toLowerCase().startsWith('utm_'));
+  if (!keys.length) return;
+  keys.forEach(k => url.searchParams.delete(k));
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
 })();
 
-const menu=document.querySelector('.menu'),nav=document.querySelector('nav');menu?.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'✕':'☰'});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.textContent='☰';menu.focus()}});document.querySelector('#print-resume')?.addEventListener('click',()=>window.print());const viewer=document.querySelector('#image-viewer');if(viewer){const image=document.querySelector('#expanded-image'),caption=document.querySelector('#image-caption');document.querySelectorAll('.screenshot-button').forEach(button=>button.addEventListener('click',()=>{image.src=button.dataset.image;image.alt=button.dataset.caption;caption.textContent=button.dataset.caption;viewer.showModal()}));document.querySelector('#close-image').addEventListener('click',()=>viewer.close());viewer.addEventListener('click',e=>{if(e.target===viewer){const r=viewer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)viewer.close()}})}
+// Mobile menu
+(() => {
+  const btn = document.querySelector('.menu-toggle');
+  const nav = document.querySelector('.site-nav');
+  if (!btn || !nav) return;
+  const set = open => { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); btn.textContent = open ? 'Close' : 'Menu'; };
+  btn.addEventListener('click', () => set(!nav.classList.contains('open')));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); btn.focus(); } });
+})();
 
-if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target)}}),{threshold:.06});document.querySelectorAll('.featured,.tool-tile,.process-grid article,.experience-row,.gallery-item').forEach(el=>{el.classList.add('reveal');observer.observe(el)})}
+// Resume printing
+document.querySelector('#print-resume')?.addEventListener('click', () => window.print());
+
+// Project filters
+(() => {
+  const buttons = document.querySelectorAll('.filters [data-filter]');
+  if (!buttons.length) return;
+  const rows = document.querySelectorAll('.work-row');
+  buttons.forEach(b => b.addEventListener('click', () => {
+    const f = b.dataset.filter;
+    buttons.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    rows.forEach(r => { r.hidden = !(f === 'all' || r.dataset.cat === f); });
+  }));
+})();
+
+// Open a project when its link is followed, e.g. projects.html#ai-daily
+(() => {
+  const open = () => { const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el && el.matches('details.work-row')) el.open = true; };
+  open(); window.addEventListener('hashchange', open);
+})();
+
+// Screenshot viewer on case-study pages
+(() => {
+  const viewer = document.querySelector('#image-viewer');
+  if (!viewer) return;
+  const image = document.querySelector('#expanded-image'), caption = document.querySelector('#image-caption');
+  document.querySelectorAll('.screenshot-button').forEach(b => b.addEventListener('click', () => {
+    image.src = b.dataset.image; image.alt = b.dataset.caption; caption.textContent = b.dataset.caption; viewer.showModal();
+  }));
+  document.querySelector('#close-image')?.addEventListener('click', () => viewer.close());
+  viewer.addEventListener('click', e => {
+    if (e.target !== viewer) return;
+    const r = viewer.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) viewer.close();
+  });
+})();
