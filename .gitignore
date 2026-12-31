@@ -1,0 +1,6 @@
+node_modules
+dist
+t
+public/fonts
+public/ocr
+src/faces.json

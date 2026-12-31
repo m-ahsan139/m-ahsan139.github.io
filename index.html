@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Textlift: rewrite the words in any picture</title>
+<meta name="description" content="Tap the words in a picture and type new ones in a matching font. Remove, move, copy and paint by hand. Your picture stays on your device.">
+<meta name="theme-color" content="#1b2a49">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<header>
+  <h1><span>Textlift</span></h1>
+  <div class="acts">
+    <button id="undo" class="ic" aria-label="Undo" title="Undo"></button>
+    <button id="redo" class="ic" aria-label="Redo" title="Redo"></button>
+    <button id="compare" class="ic" aria-label="Hold to see the original" title="Hold to see the original"></button>
+  </div>
+  <button id="open" class="btn">Open<span class="wide"> picture</span></button>
+  <button id="save" class="btn main">Download</button>
+</header>
+<main>
+  <nav id="tools" aria-label="Tools"></nav>
+  <div id="stage"><canvas id="view" tabindex="0" aria-label="Your picture"></canvas>
+    <p id="hint" role="status"></p>
+    <div id="zoom"><button data-z="out" class="ic" aria-label="Zoom out"></button><button data-z="fit" class="btn small">Fit</button><button data-z="in" class="ic" aria-label="Zoom in"></button></div>
+    <div id="busy" hidden><p></p><i></i></div>
+    <div id="drop" hidden>Drop your picture here</div>
+  </div>
+  <aside id="panel" aria-label="Options"></aside>
+</main>
+<input id="file" type="file" accept="image/*" hidden>
+<input id="fontfile" type="file" accept=".ttf,.otf,.woff,.woff2" hidden>
+<dialog id="out"><h2>Download your picture</h2><p id="outinfo"></p><div class="row"><button class="btn main" data-f="png">PNG, best quality</button><button class="btn" data-f="jpeg">JPG, smaller file</button></div><button class="btn plain" data-f="">Cancel</button></dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
