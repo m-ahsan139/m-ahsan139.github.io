@@ -75,9 +75,9 @@ export function analyse(base, box) {
   const alpha = new Float32Array(n);
   for (let i = 0; i < n; i++) { const far = Math.hypot(ink[0] - bg[i * 4], ink[1] - bg[i * 4 + 1], ink[2] - bg[i * 4 + 2]); alpha[i] = Math.max(0, 1 - gap(d, i, ink) / Math.max(48, far)); }
   // On a busy background only pixels that share the ink colour count as letters.
-  let inkArea = 0; for (const v of alpha) if (v > 0.3) inkArea++;
-  if (count > inkArea * 1.9) { count = 0; for (let i = 0; i < n; i++) { rough[i] = alpha[i] > 0.14 ? 1 : 0; count += rough[i]; } }
-  let mask = grow(rough, w, h, Math.max(2, Math.round(box.h * 0.05)));
+  let inkArea = 0; for (const v of alpha) if (v > 0.55) inkArea++;
+  const busy = count > inkArea * 1.8; if (busy) { count = 0; for (let i = 0; i < n; i++) { alpha[i] = Math.min(1, Math.max(0, (alpha[i] - 0.42) / 0.5)); rough[i] = alpha[i] > 0.04 ? 1 : 0; count += rough[i]; } }
+  let mask = grow(rough, w, h, Math.max(busy ? 3 : 2, Math.round(box.h * 0.05)));
   const messy = count > n * 0.72 || core.length < 6;
   if (messy) { mask = new Uint8Array(n); for (let i = 0; i < n; i++) { const px = i % w + x, py = ((i / w) | 0) + y; if (px >= box.x && py >= box.y && px <= box.x + box.w && py <= box.y + box.h) mask[i] = 1; } }
   return { x, y, w, h, mask, alpha, ink: `#${ink.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`, messy };
