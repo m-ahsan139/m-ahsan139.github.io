@@ -50,8 +50,9 @@ export function drawText(c, o) {
  * Separates printed letters from what is behind them inside a box.
  * Gives the pixels to remove, the ink colour, and how solid each pixel of ink is.
  */
-export function analyse(base, box) {
-  const pad = Math.max(3, Math.round(Math.min(box.h, box.w) * 0.14));
+export function analyse(base, box, angle = box.angle || 0) {
+  if (angle) { const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle)), W = box.w * c + box.h * s, H = box.w * s + box.h * c; box = { x: box.x + (box.w - W) / 2, y: box.y + (box.h - H) / 2, w: W, h: H, th: box.h }; }
+  const pad = Math.max(3, Math.round(Math.min(box.th ?? box.h, box.w) * 0.14));
   const x = Math.max(0, Math.floor(box.x - pad)), y = Math.max(0, Math.floor(box.y - pad));
   const w = Math.min(base.width, Math.ceil(box.x + box.w + pad)) - x, h = Math.min(base.height, Math.ceil(box.y + box.h + pad)) - y;
   const img = base.getContext("2d", { willReadFrequently: true }).getImageData(x, y, w, h), d = img.data, n = w * h;
@@ -77,10 +78,23 @@ export function analyse(base, box) {
   // On a busy background only pixels that share the ink colour count as letters.
   let inkArea = 0; for (const v of alpha) if (v > 0.55) inkArea++;
   const busy = count > inkArea * 1.8; if (busy) { count = 0; for (let i = 0; i < n; i++) { alpha[i] = Math.min(1, Math.max(0, (alpha[i] - 0.42) / 0.5)); rough[i] = alpha[i] > 0.04 ? 1 : 0; count += rough[i]; } }
-  let mask = grow(rough, w, h, Math.max(busy ? 3 : 2, Math.round(box.h * 0.05)));
+  let mask = grow(rough, w, h, Math.max(busy ? 3 : 2, Math.round((box.th ?? box.h) * 0.05)));
   const messy = count > n * 0.72 || core.length < 6;
   if (messy) { mask = new Uint8Array(n); for (let i = 0; i < n; i++) { const px = i % w + x, py = ((i / w) | 0) + y; if (px >= box.x && py >= box.y && px <= box.x + box.w && py <= box.y + box.h) mask[i] = 1; } }
-  return { x, y, w, h, mask, alpha, ink: `#${ink.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`, messy };
+  const res = { x, y, w, h, mask, alpha, ink: `#${ink.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`, messy };
+  // Leave alone whatever stands beside the words, such as a drawing next to them.
+  const u = messy ? null : upright(res, angle);
+  if (u) {
+    const m = Math.max(4, (u.b - u.t) * 0.22), c = Math.cos(-angle), s = Math.sin(-angle);
+    for (let i = 0; i < n; i++) { if (!mask[i]) continue; const dx = i % w - w / 2, dy = ((i / w) | 0) - h / 2, px = dx * c - dy * s + w / 2, py = dx * s + dy * c + h / 2; if (px < u.l - m || px > u.r + m || py < u.t - m || py > u.b + m) mask[i] = 0; }
+    const ox = (u.l + u.r) / 2 - w / 2, oy = (u.t + u.b) / 2 - h / 2, C = Math.cos(angle), Z = Math.sin(angle); res.tight = { w: u.r - u.l, h: u.b - u.t, x: x + w / 2 + ox * C - oy * Z - (u.r - u.l) / 2, y: y + h / 2 + ox * Z + oy * C - (u.b - u.t) / 2 };
+  }
+  return res;
+}
+/** Shrinks a found line to the letters themselves. */
+export function tighten(base, l) {
+  const t = analyse(base, l).tight; if (!t || t.h < l.h * 0.3 || t.w < l.w * 0.4) return l;
+  return { ...l, ...t, words: l.words?.map((q) => { const x = Math.max(q.x, t.x), r = Math.min(q.x + q.w, t.x + t.w); return Math.abs(l.angle) < 0.01 && r - x > 4 ? { ...q, x, w: r - x, y: Math.max(q.y, t.y), h: Math.min(q.y + q.h, t.y + t.h) - Math.max(q.y, t.y) } : q; }) };
 }
 const gap = (d, i, m) => Math.hypot(d[i * 4] - m[0], d[i * 4 + 1] - m[1], d[i * 4 + 2] - m[2]);
 const median = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1] ?? 0; };
@@ -109,12 +123,14 @@ function upright(a, angle) {
     const q = [i]; seen[i] = 1; let edge = 0;
     for (let k = 0; k < q.length; k++) { const j = q[k], x = j % w, y = (j / w) | 0; if (!y || y === h - 1) edge++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, t = ny * w + nx; if (nx >= 0 && ny >= 0 && nx < w && ny < h && !seen[t] && alpha[t] >= 0.45) { seen[t] = 1; q.push(t); } } }
     if (q.length < Math.max(3, h * h * 0.002) || edge) continue;
-    let t = h, b = 0, l = w, r = 0; for (const j of q) { const x = j % w, y = (j / w) | 0; t = Math.min(t, y); b = Math.max(b, y); l = Math.min(l, x); r = Math.max(r, x); } parts.push({ q, t, b, l, r, n: q.length });
+    let t = h, b = 0, l = w, r = 0; for (const j of q) { const x = j % w, y = (j / w) | 0; t = Math.min(t, y); b = Math.max(b, y); l = Math.min(l, x); r = Math.max(r, x); } let peak = 0; for (const j of q) peak = Math.max(peak, alpha[j]); let solid = 0; for (const j of q) if (alpha[j] > 0.72) solid++; parts.push({ q, t, b, l, r, n: q.length, peak: solid > q.length * 0.18 ? peak : 0 });
   }
   // Real letters stand together on one line. Small marks count only when they sit right by them, like the dot on an i.
-  const tall = parts.map((p) => p.b - p.t + 1).sort((p, q) => q - p)[Math.min(2, parts.length - 1)] ?? 0, big = parts.filter((p) => p.b - p.t + 1 > tall * 0.45), mid = big.map((p) => (p.t + p.b) / 2).sort((p, q) => p - q)[big.length >> 1];
+  // Weighted middle height: half of all the ink's width belongs to letters at least this tall.
+  const by = parts.map((p) => ({ s: p.b - p.t + 1, w: Math.min(p.r - p.l + 1, (p.b - p.t + 1) * 6) })).sort((p, q) => q.s - p.s), sumW = by.reduce((s, p) => s + p.w, 0); let run = 0, half = 0; for (const p of by) { run += p.w; if (run >= sumW * 0.5) { half = p.s; break; } }
+  const many = parts.length > 4, tall = Math.max(...by.filter((p) => !many || p.s <= half * 2.7).map((p) => p.s), 0), big = parts.filter((p) => { const s = p.b - p.t + 1; return s > tall * 0.38 && s <= tall && p.peak > 0.72; }), mid = big.map((p) => (p.t + p.b) / 2).sort((p, q) => p - q)[big.length >> 1];
   const main = big.filter((p) => p.t < mid + tall * 0.2 && p.b > mid - tall * 0.2), L0 = Math.min(...main.map((p) => p.l)), R0 = Math.max(...main.map((p) => p.r)), T0 = Math.min(...main.map((p) => p.t)), B0 = Math.max(...main.map((p) => p.b)), area = main.map((p) => p.n).sort((p, q) => p - q)[main.length >> 1] ?? 0;
-  for (const p of parts) if (main.includes(p) || (p.n > area * 0.05 && p.l >= L0 - tall * 0.3 && p.r <= R0 + tall * 0.3 && p.t > T0 - tall * 0.35 && p.b < B0 + tall * 0.12)) for (const j of p.q) keep[j] = 1;
+  for (const p of parts) if (main.includes(p) || (p.peak > 0.72 && p.n > area * 0.05 && p.l >= L0 - tall * 0.3 && p.r <= R0 + tall * 0.3 && p.t > T0 - tall * 0.35 && p.b < B0 + tall * 0.12)) for (const j of p.q) keep[j] = 1;
   let l = w, t = h, r = -1, b = -1; for (let i = 0; i < w * h; i++) if (keep[i]) { const x = i % w, y = (i / w) | 0; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
   if (r < 0) return null;
   // Soft edges tell where the letter really ends, to a part of a pixel.

@@ -21,8 +21,16 @@ export async function readLines(cv, lang) {
   const w = await reader(lang), k = Math.min(3, Math.max(0.4, 2000 / Math.max(cv.width, cv.height)));
   const c = Object.assign(document.createElement("canvas"), { width: Math.round(cv.width * k), height: Math.round(cv.height * k) }), g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(cv, 0, 0, c.width, c.height);
   await w.setParameters({ tessedit_pageseg_mode: "11", user_defined_dpi: "150" });
+  // A tilted page reads much better once it is straightened, so measure the tilt first.
+  const lines = (d) => (d.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
+  const seen = lines((await w.recognize(c, {}, { blocks: true })).data).filter((l) => l.confidence > 55 && l.baseline && l.baseline.x1 - l.baseline.x0 > 90 && l.words.length > 0).map((l) => ({ a: Math.atan2(l.baseline.y1 - l.baseline.y0, l.baseline.x1 - l.baseline.x0), n: l.baseline.x1 - l.baseline.x0 })).sort((p, q) => p.a - q.a);
+  let turn = 0, half = seen.reduce((s, q) => s + q.n, 0) / 2; for (const q of seen) { half -= q.n; if (half <= 0) { turn = q.a; break; } }
+  if (Math.abs(turn) < 0.025 || Math.abs(turn) > 0.4 || seen.length < 2) turn = 0;
+  let page = c;
+  if (turn) { const q = Math.abs(Math.cos(turn)), z = Math.abs(Math.sin(turn)); page = Object.assign(document.createElement("canvas"), { width: Math.ceil(c.width * q + c.height * z), height: Math.ceil(c.width * z + c.height * q) }); const t = page.getContext("2d", { willReadFrequently: true }), e = g.getImageData(0, 0, 1, 1).data; t.fillStyle = `rgb(${e[0]},${e[1]},${e[2]})`; t.fillRect(0, 0, page.width, page.height); t.translate(page.width / 2, page.height / 2); t.rotate(-turn); t.drawImage(c, -c.width / 2, -c.height / 2); }
+  const back = (b) => { if (!turn) return b; const dx = (b.x + b.w / 2) * k - page.width / 2, dy = (b.y + b.h / 2) * k - page.height / 2, q = Math.cos(turn), z = Math.sin(turn); return { ...b, x: (dx * q - dy * z + c.width / 2) / k - b.w / 2, y: (dx * z + dy * q + c.height / 2) / k - b.h / 2 }; };
   const found = [];
-  for (const look of looks(c)) {
+  for (const look of looks(page)) {
     const { data } = await w.recognize(look, {}, { blocks: true });
     for (const b of data.blocks ?? []) for (const p of b.paragraphs) for (const l of p.lines) {
       const sure = l.words.filter((x) => x.confidence > 45 && /[\p{L}\p{N}]/u.test(x.text)); if (!sure.length) continue;
@@ -31,9 +39,10 @@ export async function readLines(cv, lang) {
       // Wood grain and leaves often "read" as one or two letters.
       if (score < 62 || (solid < 3 && score < 93) || (solid < 5 && score < 78) || solid < text.replace(/\s/g, "").length * 0.6) continue;
       const box = (list) => { const x = Math.min(...list.map((q) => q.bbox.x0)), y = Math.min(...list.map((q) => q.bbox.y0)); return { x: x / k, y: y / k, w: (Math.max(...list.map((q) => q.bbox.x1)) - x) / k, h: (Math.max(...list.map((q) => q.bbox.y1)) - y) / k }; };
-      const bl = l.baseline, angle = bl && bl.x1 - bl.x0 > 60 ? Math.atan2(bl.y1 - bl.y0, bl.x1 - bl.x0) : 0, tilt = Math.abs(angle) < 0.35 && solid > 5 ? angle : 0;
-      const all = box(words); if (all.h < 6 || all.w < 5) continue;
-      found.push({ ...all, text, angle: tilt, worth: (score - 45) * solid, words: words.map((x) => ({ ...box([x]), text: x.text, angle: tilt })) });
+      const bl = l.baseline, angle = bl && bl.x1 - bl.x0 > 60 ? Math.atan2(bl.y1 - bl.y0, bl.x1 - bl.x0) : 0, tilt = Math.abs(angle) < 0.35 && solid > 5 && !(turn && Math.abs(angle) < 0.02) ? angle : 0;
+      const lean = (b) => { const h = Math.max(b.h * 0.4, b.h - b.w * Math.abs(Math.sin(tilt))); return { ...b, y: b.y + (b.h - h) / 2, h }; };
+      const all = lean(box(words)); if (all.h < 6 || all.w < 5) continue;
+      found.push({ ...back(all), text, angle: tilt + turn, worth: (score - 45) * solid, words: words.map((x) => ({ ...back(lean(box([x]))), text: x.text, angle: tilt + turn })) });
     }
   }
   found.sort((a, b) => b.worth - a.worth);
