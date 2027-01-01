@@ -30,15 +30,12 @@ const ROOMS = [
     { n: 'Ledger', k: 'Money tracker', d: 'A small ledger for income and spending.', s: ['JavaScript'], u: 'https://m-ahsan139.github.io/ledger.html', t: 'Open Ledger' },
     { n: 'TextCraft', k: 'Text tools', d: 'A small set of tools for working with text.', s: ['JavaScript'], u: 'https://m-ahsan139.github.io/textcraft.html', t: 'Open TextCraft' },
   ] },
-  { id: 'business', can: ['Online shops', 'WhatsApp ordering', 'Owner dashboards', 'Own domain and hosting'], name: 'Business websites', art: 3, intro: 'Shops, a travel agency, a school and people who needed to be found online.', list: [
+  { id: 'business', can: ['Online shops', 'WhatsApp ordering', 'Owner dashboards', 'Own domain and hosting'], name: 'Business websites', art: 3, intro: 'Shops, a travel agency and a school that needed to be found online.', list: [
     { n: 'AK Travels', k: 'Travel agency, Mirpur', d: 'Umrah packages, group tickets and tours, with customer accounts. I put it live on a Linux server with its own database and the agency\u2019s own domain.', s: ['MongoDB', 'Express', 'React', 'Node.js', 'Ubuntu VPS'], u: 'https://aktravelsmirpur.com', t: 'Visit AK Travels', i: 'aktravels' },
     { n: 'H & A Collection', k: 'Women\u2019s suits', d: 'An online shop with WhatsApp ordering. The owner adds suits, prices and photos from a private shop manager.', s: ['JavaScript', 'Vercel'], u: 'https://h-and-a-collection.vercel.app', t: 'Visit the shop', i: 'hacollection' },
     { n: 'H & A Collections, second design', k: 'Shop redesign', d: 'A richer version of the shop with a moving showcase and a studio where you mix your own suit colours.', s: ['Next.js'], u: 'https://ha-collections-psi.vercel.app', t: 'See the design', i: 'hacollections' },
     { n: 'Bismillah Garments', k: 'Menswear, Mirpur', d: 'A clothing shop in English and Urdu. Pick an item, size and colour, and the WhatsApp order writes itself.', s: ['Next.js'], u: 'https://bismillah-garments.vercel.app', t: 'Visit the shop', i: 'bismillah' },
     { n: 'Standard Public School, Astore', k: 'School website', d: 'A website design for a school in Astore.', s: ['HTML and CSS'] },
-    { n: 'Daniyal Ahmed Awan', k: 'Portfolio website', d: 'A portfolio for a civil engineer, laid out like a drawing sheet.', s: ['HTML and CSS'], u: 'https://daniyal-ahmed-awan.vercel.app', t: 'View portfolio' },
-    { n: 'Momin Masood', k: 'Portfolio website', d: 'A portfolio for my final-year teammate, an AI and software engineer.', s: ['HTML and CSS'], u: 'https://momin-masood-portfolio.vercel.app', t: 'View portfolio' },
-    { n: 'PHP online store', k: 'Learning project', d: 'A shop with sign-up, a cart and an admin dashboard for products.', s: ['PHP', 'MySQL'], u: 'https://github.com/m-ahsan139/WEB-PROJECTS', t: 'See the code' },
   ] },
 ];
 // y drives the big number; leave w for the text shown above the title
